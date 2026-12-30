@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>อ่านโมเดลให้เป็น Probability และ Threshold</title>
+<style>
+:root{
+  --navy:#203780; --blue:#255CEB; --soft:#EEF2FC; --bg:#F1F2F4;
+  --border:#CDD2DB; --ink:#1B2233; --muted:#5D6678;
+  --amber:#D99A00; --amber-soft:#FFF6D6;
+  --ok:#1E9E6A; --ok-soft:#E4F6EE; --ok-ink:#0B6B48;
+  --bad:#D9413E; --bad-soft:#FDE9E8; --bad-ink:#A52A2A;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:#D9DDE4}
+body{font-family:"Sarabun","Leelawadee UI","Tahoma","Noto Sans Thai",system-ui,sans-serif;color:var(--ink)}
+.stage{position:absolute;left:50%;top:50%;width:1280px;height:720px;transform:translate(-50%,-50%);background:var(--bg);display:flex;flex-direction:column;overflow:hidden}
+.en{font-size:13px;font-weight:600;color:var(--muted);margin-left:6px}
+
+/* header */
+.top{background:var(--navy);color:#fff;padding:12px 36px 14px;flex:0 0 auto}
+.top-row{display:flex;justify-content:space-between;align-items:center}
+.brand{font-size:13px;font-weight:700;letter-spacing:.08em;opacity:.9}
+.pg{font-size:14px;font-weight:700;background:rgba(255,255,255,.16);padding:3px 12px;border-radius:999px}
+.top h1{font-size:26px;font-weight:800;line-height:1.3;margin:4px 0 10px}
+.rail{display:flex;gap:10px}
+.chip{flex:1;display:flex;align-items:center;gap:10px;padding:7px 14px;border-radius:999px;background:rgba(255,255,255,.14);color:#fff;font-size:16px;font-weight:700}
+.chip .n{width:26px;height:26px;border-radius:50%;background:rgba(255,255,255,.22);display:grid;place-items:center;font-weight:800;flex:0 0 auto;font-size:14px}
+.chip.on{background:#fff;color:var(--navy)}
+.chip.on .n{background:var(--blue);color:#fff}
+
+/* main */
+.main{flex:1;min-height:0;padding:14px 36px 12px;position:relative;overflow:hidden}
+.page{display:none;height:100%}
+.page.active{display:flex;gap:20px;animation:fadeUp .3s ease both}
+.card{background:#fff;border:1px solid var(--border);border-radius:12px;padding:12px 16px;box-shadow:0 1px 2px rgba(20,30,50,.04)}
+.gcard{flex:0 0 580px;display:flex;flex-direction:column;gap:6px;align-self:flex-start}
+.gcard svg{width:100%;height:340px;display:block}
+.ctitle{font-size:19px;font-weight:800;color:var(--navy);line-height:1.35}
+.cap{font-size:14px;color:var(--muted);line-height:1.4}
+.side{flex:1;display:flex;flex-direction:column;gap:10px;min-width:0}
+.slider .row{display:flex;justify-content:space-between;align-items:center;font-size:16px;font-weight:700;margin-top:2px}
+.big{font-size:28px;font-weight:800;color:var(--blue);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;height:24px;accent-color:var(--blue);cursor:pointer;margin-top:2px}
+.link{font-size:16px;font-weight:700;color:var(--navy);background:var(--soft);border-radius:10px;padding:7px 12px;margin-top:4px}
+
+/* page 1 cards */
+.kcard{display:flex;flex-direction:column;justify-content:center;gap:4px;flex:1}
+.kl{font-size:15px;font-weight:800;color:var(--muted)}
+.kl .en{margin-left:4px}
+.kv{font-size:40px;font-weight:800;color:var(--blue);font-variant-numeric:tabular-nums;line-height:1.1}
+.kd{font-size:16px;font-weight:700;color:var(--ink)}
+.ks{font-size:14px;color:var(--muted);font-weight:600}
+.kpred{font-size:40px;font-weight:800;color:var(--navy);line-height:1.1}
+.banner{background:var(--soft);color:var(--navy);border-radius:12px;padding:12px 16px;font-size:19px;font-weight:800;text-align:center;border-left:5px solid var(--blue)}
+
+/* page 2 */
+.qcard{display:flex;flex-direction:column;gap:6px}
+.qtext{font-size:18px;font-weight:700}
+.choices{display:flex;gap:10px;margin-top:2px}
+.choice{flex:1;height:42px;font:inherit;font-size:18px;font-weight:700;border:1.5px solid var(--border);border-radius:10px;background:#fff;color:var(--ink);cursor:pointer}
+.choice.sel{border-color:var(--blue);background:var(--soft);color:var(--navy)}
+.choice:disabled{cursor:default}
+.fb{font-size:15px;font-weight:700;line-height:1.4;border-radius:10px;padding:7px 10px;min-height:42px;display:flex;align-items:center;background:#F6F7F9;color:var(--muted)}
+.fb.ok{background:var(--ok-soft);color:var(--ok-ink)}
+.fb.bad{background:var(--bad-soft);color:var(--bad-ink)}
+.rec{display:flex;flex-direction:column;gap:6px}
+.boxrow{display:flex;align-items:center;gap:12px}
+.boxes{display:flex;gap:5px}
+.box{width:38px;height:32px;border:1.5px dashed var(--border);border-radius:7px;display:grid;place-items:center;font-size:16px;color:var(--blue);font-weight:800}
+.box.on{border:1.5px solid var(--blue);background:var(--soft);animation:pop .4s ease both}
+.bl{font-size:16px;font-weight:700;line-height:1.35}
+.bl b{color:var(--navy)}
+.note{font-size:14px;color:var(--muted);font-weight:600;line-height:1.4}
+.cgrid{display:flex;gap:10px}
+.cbox{flex:1;border:1px solid var(--border);border-radius:10px;padding:8px 12px;display:flex;flex-direction:column;gap:2px}
+.cl{font-size:14px;font-weight:800;color:var(--muted)}
+.cv{font-size:24px;font-weight:800;color:var(--navy)}
+.verds{display:flex;flex-direction:column;gap:5px}
+.verd{font-size:15px;font-weight:800;border-radius:8px;padding:5px 10px}
+.verd.ok{background:var(--ok-soft);color:var(--ok-ink)}
+.verd.bad{background:var(--bad-soft);color:var(--bad-ink)}
+.callout{font-size:15px;font-weight:800;color:var(--navy);background:var(--amber-soft);border-radius:8px;padding:6px 10px}
+.hidden{display:none!important}
+
+/* page 3 */
+.sec{font-size:12px;letter-spacing:.12em;font-weight:800;color:var(--navy);margin-bottom:6px}
+.steps5{display:flex;align-items:stretch;gap:6px}
+.s5{flex:1;background:#fff;border:1px solid var(--border);border-radius:10px;padding:10px 6px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:3px}
+.s5 .n{width:30px;height:30px;border-radius:50%;background:var(--blue);color:#fff;display:grid;place-items:center;font-weight:800;font-size:15px}
+.s5 b{font-size:16px;color:var(--navy);line-height:1.25}
+.s5 small{font-size:12px;color:var(--muted);font-weight:700}
+.arr{display:grid;place-items:center;color:var(--blue);font-weight:800;font-size:18px}
+.tagline{margin-top:8px;font-size:18px;font-weight:800;color:var(--navy)}
+.flow{display:flex;align-items:stretch;gap:6px}
+.fl{flex:1;background:#fff;border:1px solid var(--border);border-radius:10px;padding:10px 12px;font-size:17px;font-weight:800;text-align:center;color:var(--ink)}
+.think{background:var(--soft);border-radius:12px;padding:12px 18px}
+.think .q{font-size:26px;font-weight:800;color:var(--navy);line-height:1.3}
+.think .qs{font-size:16px;font-weight:600;margin-top:4px;line-height:1.45}
+.closing{font-size:15px;line-height:1.5;color:var(--ink)}
+.closing span{display:block;margin-top:4px;font-size:13px;font-weight:700;color:var(--muted)}
+
+/* footer */
+.foot{background:#fff;height:64px;padding:0 36px;display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--border);flex:0 0 auto}
+.credit{font-size:13px;color:var(--muted);line-height:1.45}
+.credit b{display:block;color:var(--ink);font-size:14px;font-weight:700}
+.tagy{background:var(--soft);padding:1px 10px;border-radius:999px;font-weight:700;color:var(--navy);margin-right:4px}
+.nav{display:flex;gap:10px}
+.btn{font:inherit;font-size:16px;font-weight:700;padding:8px 16px;border:1px solid var(--border);border-radius:10px;background:#fff;color:var(--navy);cursor:pointer}
+.btn:active{transform:translateY(1px)}
+.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn:disabled{opacity:.42;cursor:not-allowed;transform:none}
+.btn:focus-visible,.choice:focus-visible,input:focus-visible{outline:3px solid #9DB8F7;outline-offset:3px}
+
+/* svg */
+svg text{font-family:inherit;font-size:16px;fill:var(--ink)}
+svg .ax{font-size:14px;fill:var(--muted)}
+
+/* animation */
+@keyframes fadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes pop{0%{transform:scale(.5);opacity:0}70%{transform:scale(1.1);opacity:1}100%{transform:scale(1)}}
+.fx{animation:fadeUp .3s ease both}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <header class="top">
+    <div class="top-row">
+      <div class="brand">MY LIFE, MY DATA — READ THE MODEL</div>
+      <div class="pg" id="pg">1 / 3</div>
+    </div>
+    <h1 id="h1">EXPLORE: อ่านโมเดลให้เป็น</h1>
+    <nav class="rail" aria-label="ขั้นตอน">
+      <div class="chip" data-s="1"><span class="n">1</span>อ่านโอกาส</div>
+      <div class="chip" data-s="2"><span class="n">2</span>อ่านผลทำนาย</div>
+      <div class="chip" data-s="3"><span class="n">3</span>ตรวจสอบผลจริง</div>
+    </nav>
+  </header>
+
+  <main class="main">
+    <!-- หน้า 1: EXPLORE -->
+    <section class="page active" id="p1">
+      <div class="card gcard">
+        <div class="ctitle">กราฟโอกาส <span class="en">Probability curve</span></div>
+        <svg id="g1" viewBox="0 0 608 380" role="img" aria-label="กราฟโอกาสทำทันตามเวลาที่มี"></svg>
+        <div class="slider">
+          <div class="row"><span>เวลาที่มีในการทำการบ้าน <span class="en">Time available</span></span><span class="big" id="tVal">36 นาที</span></div>
+          <input type="range" id="tRange" min="0" max="60" step="1" value="36" aria-label="เวลาที่มีในการทำการบ้าน">
+        </div>
+        <div class="link" id="link1"></div>
+      </div>
+      <div class="side">
+        <div class="card kcard">
+          <div class="kl">โมเดลบอกโอกาส <span class="en">Probability</span></div>
+          <div class="kv" id="bigP">—</div>
+          <div class="ks">โอกาสทำการบ้านครบ 5 ข้อทันเวลา</div>
+        </div>
+        <div class="card kcard">
+          <div class="kl">เทียบเกณฑ์ 50% <span class="en">Threshold</span></div>
+          <div class="kd" id="cmpP">—</div>
+          <div class="ks">เท่ากับหรือมากกว่า 50% โมเดลทำนายว่า ทัน</div>
+        </div>
+        <div class="card kcard">
+          <div class="kl">โมเดลทำนายว่า <span class="en">Predicted</span></div>
+          <div class="kpred" id="predV">—</div>
+          <div class="ks">ยังไม่ใช่ผลจริง</div>
+        </div>
+        <div class="banner">เส้น S บอกโอกาส ไม่ได้บอกผลจริง</div>
+      </div>
+    </section>
+
+    <!-- หน้า 2: CHALLENGE -->
+    <section class="page" id="p2">
+      <div class="card gcard">
+        <div class="ctitle" id="gTitle">นักเรียน A · โอกาสทำทัน 45%</div>
+        <svg id="g2" viewBox="0 0 608 380" role="img" aria-label="กราฟของนักเรียนในรอบนี้"></svg>
+        <p class="cap">จุดสีน้ำเงิน = นักเรียนที่กำลังพิจารณา · เส้นประสีเหลือง = เกณฑ์ 50%</p>
+      </div>
+      <div class="side">
+        <!-- สถานะที่ 1: ก่อนถึงกำหนดส่ง -->
+        <div class="card qcard" id="askCard">
+          <div class="ctitle">ก่อนถึงกำหนดส่ง</div>
+          <div class="qtext">โมเดลจะทำนายว่าอะไร?</div>
+          <div class="choices">
+            <button class="choice" data-v="0">0 = ไม่ทัน</button>
+            <button class="choice" data-v="1">1 = ทัน</button>
+          </div>
+          <div class="fb" id="fb"></div>
+          <button class="btn primary" id="btnBook" disabled>เปิดบันทึกผลจริง</button>
+        </div>
+        <!-- สถานะที่ 2: เมื่อถึงกำหนดส่ง -->
+        <div class="card rec hidden" id="recCard"></div>
+        <!-- เปรียบเทียบ Predicted กับ Actual -->
+        <div class="card hidden" id="cmpCard"></div>
+      </div>
+    </section>
+
+    <!-- หน้า 3: KEY DISCOVERY -->
+    <section class="page" id="p3" style="flex-direction:column;gap:12px">
+      <div>
+        <div class="sec">5 ขั้นตอน อ่านโมเดลให้เป็น</div>
+        <div class="steps5">
+          <div class="s5"><span class="n">1</span><b>อ่านกราฟ</b><small>Sigmoid</small></div>
+          <div class="arr">→</div>
+          <div class="s5"><span class="n">2</span><b>อ่านโอกาส</b><small>Probability</small></div>
+          <div class="arr">→</div>
+          <div class="s5"><span class="n">3</span><b>เทียบเกณฑ์</b><small>Threshold</small></div>
+          <div class="arr">→</div>
+          <div class="s5"><span class="n">4</span><b>อ่านผลทำนาย</b><small>Predicted</small></div>
+          <div class="arr">→</div>
+          <div class="s5"><span class="n">5</span><b>ตรวจสอบผลจริง</b><small>Actual &amp; Check</small></div>
+        </div>
+        <div class="tagline">อ่านโอกาสให้เป็น · จำแนกให้ได้ · ตรวจสอบก่อนเชื่อ</div>
+      </div>
+      <div>
+        <div class="sec">FROM MODEL TO LIFE</div>
+        <div class="flow">
+          <div class="fl">บันทึกข้อมูล</div><div class="arr">→</div>
+          <div class="fl">ประเมินโอกาส</div><div class="arr">→</div>
+          <div class="fl">ตรวจสอบผลจริง</div><div class="arr">→</div>
+          <div class="fl">พัฒนาตนเอง</div>
+        </div>
+      </div>
+      <div class="think">
+        <div class="sec">THINK BEYOND</div>
+        <div class="q">โมเดลยังไม่รู้ข้อมูลอะไรอีกบ้าง?</div>
+        <div class="qs">เราควรเก็บข้อมูลอะไรเพิ่มเติม เพื่อให้โมเดลช่วยเราได้ดีขึ้น?</div>
+      </div>
+      <div class="closing">ไม่ใช่เพียงเรียนรู้ว่า Logistic Regression ทำงานอย่างไร แต่เรียนรู้ว่าจะออกแบบและใช้ข้อมูลอย่างไร ให้ปัญญาประดิษฐ์ช่วยพัฒนาชีวิตของเราได้
+        <span>จากนามธรรมสู่รูปธรรม · จากห้องเรียนสู่ชีวิตจริง</span></div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="credit">
+      <span class="tagy">ข้อมูลจำลองเพื่อการศึกษา</span>กราฟและเหตุการณ์ในสื่อนี้เป็นตัวอย่างจำลองเพื่อการเรียนรู้
+      <b>ครูปรีดารัตน์ ชกสุริวงค์ โรงเรียน มอ.วิทยานุสรณ์</b>
+    </div>
+    <div class="nav">
+      <button class="btn" id="btnBack">ย้อนกลับ Back</button>
+      <button class="btn" id="btnReset">เริ่มใหม่ Reset</button>
+      <button class="btn" id="btnFull">เต็มจอ Full Screen</button>
+      <button class="btn primary" id="btnNext">ถัดไป Next</button>
+    </div>
+  </footer>
+</div>
+
+<script>
+(function(){
+  const NS="http://www.w3.org/2000/svg";
+  const $=id=>document.getElementById(id);
+  const sig=t=>1/(1+Math.exp(-(t-30)/6));
+  const pctOf=t=>Math.round(sig(t)*100);
+  const tOf=p=>30+6*Math.log((p/100)/(1-p/100));
+  const predict=p=>p>=50?1:0;
+  const lab=v=>v?'ทัน (1)':'ไม่ทัน (0)';
+  const cmp=p=>p>=50?'≥':'<';
+
+  const ROUNDS=[
+    {name:'นักเรียน A',p:45,n:4},
+    {name:'นักเรียน B',p:50,n:5},
+    {name:'นักเรียน C',p:75,n:3}
+  ];
+  const TOTAL=5;                        // 0 = Explore, 1–3 = Challenge, 4 = Key discovery
+  const PG=['1 / 3','2 / 3','2 / 3','2 / 3','3 / 3'];
+  const TITLES=[
+    'EXPLORE: อ่านโมเดลให้เป็น',
+    'CHALLENGE: อ่านให้ถูก แล้วลุ้นผลจริง',
+    'CHALLENGE: อ่านให้ถูก แล้วลุ้นผลจริง',
+    'CHALLENGE: อ่านให้ถูก แล้วลุ้นผลจริง',
+    'KEY DISCOVERY: FROM MODEL TO LIFE'
+  ];
+
+  let idx=0, t1=36;
+  let st=ROUNDS.map(()=>({ans:null,ok:false,book:false}));
+
+  function mk(parent,tag,attrs){
+    const e=document.createElementNS(NS,tag);
+    for(const k in attrs) e.setAttribute(k,attrs[k]);
+    parent.appendChild(e); return e;
+  }
+  function txt(parent,x,y,s,attrs){
+    const e=mk(parent,'text',Object.assign({x:x,y:y},attrs||{}));
+    e.textContent=s; return e;
+  }
+
+  // กราฟ: จุดเดียวของกรณีที่กำลังดู ไม่มีพื้นที่สีโซนขนาดใหญ่
+  function drawGraph(svg,focus){
+    svg.innerHTML='';
+    const W=608,H=380,L=66,R=24,T=18,B=56,pw=W-L-R,ph=H-T-B;
+    const X=v=>L+v/60*pw, Y=v=>T+(1-v/100)*ph, yt=Y(50);
+    [0,25,50,75,100].forEach(v=>{
+      mk(svg,'line',{x1:L,x2:L+pw,y1:Y(v),y2:Y(v),stroke:'#E3E7EE','stroke-width':1});
+      txt(svg,L-10,Y(v)+5,v+'%',{'text-anchor':'end',class:'ax'});
+    });
+    for(let m=0;m<=60;m+=10) txt(svg,X(m),T+ph+22,String(m),{'text-anchor':'middle',class:'ax'});
+    txt(svg,L+pw/2,T+ph+46,'เวลาที่มีในการทำการบ้าน (นาที)',{'text-anchor':'middle',class:'ax'});
+    txt(svg,L,T-4,'โอกาสทำทัน (%)',{class:'ax'});
+    let d='';
+    for(let m=0;m<=60;m+=0.5) d+=(d?'L':'M')+X(m).toFixed(1)+','+Y(sig(m)*100).toFixed(1);
+    mk(svg,'path',{d:d,fill:'none',stroke:'#255CEB','stroke-width':4,'stroke-linecap':'round'});
+    mk(svg,'line',{x1:L,x2:L,y1:T,y2:T+ph,stroke:'#1B2233','stroke-width':1.5});
+    mk(svg,'line',{x1:L,x2:L+pw,y1:T+ph,y2:T+ph,stroke:'#1B2233','stroke-width':1.5});
+    mk(svg,'line',{x1:L,x2:L+pw,y1:yt,y2:yt,stroke:'#D99A00','stroke-width':2.5,'stroke-dasharray':'9 6'});
+    txt(svg,L+pw-8,yt-8,'เกณฑ์ 50%',{'text-anchor':'end',fill:'#8A6100','font-weight':'700'});
+    if(focus!=null){
+      const p=sig(focus)*100, px=X(focus), py=Y(p);
+      mk(svg,'line',{x1:L,x2:px,y1:py,y2:py,stroke:'#5D6678','stroke-width':1.5,'stroke-dasharray':'4 4'});
+      mk(svg,'line',{x1:px,x2:px,y1:py,y2:T+ph,stroke:'#5D6678','stroke-width':1.5,'stroke-dasharray':'4 4'});
+      mk(svg,'circle',{cx:px,cy:py,r:10,fill:'#255CEB',stroke:'#fff','stroke-width':3});
+      const nr=px>L+pw-150;
+      txt(svg,nr?px-16:px+16,py-14,'โอกาส '+Math.round(p)+'%',{'text-anchor':nr?'end':'start',fill:'#203780','font-weight':'700'});
+    }
+  }
+
+  // ---- หน้า 1: EXPLORE ----
+  function renderExplore(){
+    const p=pctOf(t1), pred=predict(p);
+    $('tVal').textContent=t1+' นาที';
+    $('tRange').value=t1;
+    drawGraph($('g1'),t1);
+    $('link1').textContent='เวลา '+t1+' นาที → โอกาส '+p+'%';
+    $('bigP').textContent=p+'%';
+    $('cmpP').textContent=p+'% '+cmp(p)+' 50%';
+    $('predV').textContent=lab(pred);
+  }
+
+  // ---- หน้า 2: CHALLENGE ----
+  function renderRound(){
+    const r=idx-1, S=st[r], R=ROUNDS[r];
+    const pred=predict(R.p), act=R.n===5?1:0;
+
+    $('gTitle').textContent=R.name+' · โอกาสทำทัน '+R.p+'%';
+    drawGraph($('g2'),tOf(R.p));
+
+    const ask=$('askCard'), rec=$('recCard'), cc=$('cmpCard');
+    ask.classList.toggle('hidden',S.book);
+    rec.classList.toggle('hidden',!S.book);
+    cc.classList.toggle('hidden',!S.book);
+
+    if(!S.book){
+      document.querySelectorAll('.choice').forEach(b=>{
+        b.classList.toggle('sel',S.ans===+b.dataset.v);
+        b.disabled=S.ok;
+      });
+      const fb=$('fb');
+      if(S.ok){
+        fb.className='fb ok';
+        fb.textContent='อ่านโมเดลถูกต้อง! เพราะ '+R.p+'% '+cmp(R.p)+' 50% โมเดลจึงทำนายว่า '+lab(pred);
+      }else if(S.ans!==null){
+        fb.className='fb bad';
+        fb.textContent='ยังไม่ตรงกับโมเดล ลองเทียบ '+R.p+'% กับเกณฑ์ 50% อีกครั้ง';
+      }else{
+        fb.className='fb';
+        fb.textContent='เลือกคำตอบ แล้วระบบจะตรวจกับโมเดลให้อัตโนมัติ';
+      }
+      const bb=$('btnBook');
+      bb.disabled=!S.ok;
+      return;
+    }
+
+    let boxes='';
+    for(let i=0;i<5;i++){
+      boxes+='<span class="box'+(i<R.n?' on':'')+'" style="animation-delay:'+(i*0.12)+'s">'+(i<R.n?'✔':'')+'</span>';
+    }
+    rec.innerHTML='<div class="ctitle">เมื่อถึงกำหนดส่ง — บันทึกสิ่งที่เกิดขึ้นจริง</div>'
+      +'<div class="boxrow fx"><div class="boxes">'+boxes+'</div></div>'
+      +'<div class="bl">ทำเสร็จจริง <b>'+R.n+'/5</b> ข้อ → Actual = <b>'+lab(act)+'</b></div>'
+      +'<div class="note">Actual มาจากการบันทึกเหตุการณ์จริง ไม่ได้มาจากโมเดล</div>';
+
+    const stOk=S.ans===pred, modOk=pred===act;
+    cc.innerHTML='<div class="cgrid fx">'
+      +'<div class="cbox"><div class="cl">Predicted · โมเดลทำนาย</div><div class="cv">'+lab(pred)+'</div></div>'
+      +'<div class="cbox"><div class="cl">Actual · ผลจริงที่บันทึก</div><div class="cv">'+lab(act)+'</div></div>'
+      +'</div>'
+      +'<div class="verds fx" style="margin-top:8px">'
+        +'<div class="verd '+(stOk?'ok':'bad')+'">เราอ่านโมเดลถูกไหม: '+(stOk?'✔ ถูก':'✘ ยังไม่ถูก')+'</div>'
+        +'<div class="verd '+(modOk?'ok':'bad')+'">โมเดลทำนายถูกไหม: '+(modOk?'✔ ตรงกับผลจริง':'✘ ไม่ตรงกับผลจริง')+'</div>'
+        +(stOk&&!modOk?'<div class="callout">เราอ่านโมเดลถูก แต่โมเดลทำนายผิดได้!</div>':'')
+      +'</div>';
+  }
+
+  // ---- แถบนำทาง 3 ช่วง ----
+  function renderRail(){
+    let on;
+    if(idx===0) on=[1,2];
+    else if(idx<=3) on=st[idx-1].book?[3]:[2];
+    else on=[1,2,3];
+    document.querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',on.includes(+c.dataset.s)));
+  }
+
+  // ---- การนำทาง: ต้องเปิดผลจริงให้จบก่อนไปรอบถัดไป ----
+  function canGo(i){
+    if(i<0||i>TOTAL-1) return false;
+    if(i>idx && idx>=1 && idx<=3 && !st[idx-1].book) return false;
+    return true;
+  }
+  function go(i){ if(canGo(i)){ idx=i; render(); } }
+
+  function render(){
+    document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+    if(idx===0){ $('p1').classList.add('active'); renderExplore(); }
+    else if(idx<=3){ $('p2').classList.add('active'); renderRound(); }
+    else { $('p3').classList.add('active'); }
+    $('h1').textContent=TITLES[idx];
+    $('pg').textContent=PG[idx];
+    renderRail();
+    $('btnBack').disabled=idx===0;
+    $('btnNext').disabled=!canGo(idx+1);
+  }
+
+  // ---- เหตุการณ์ ----
+  $('tRange').addEventListener('input',e=>{ t1=+e.target.value; renderExplore(); });
+  document.querySelectorAll('.choice').forEach(b=>{
+    b.addEventListener('click',()=>{
+      const S=st[idx-1];
+      if(!S||S.ok) return;
+      S.ans=+b.dataset.v;
+      if(S.ans===predict(ROUNDS[idx-1].p)) S.ok=true;
+      render();
+    });
+  });
+  $('btnBook').addEventListener('click',()=>{
+    const S=st[idx-1];
+    if(!S||!S.ok||S.book) return;
+    S.book=true; render();
+  });
+  $('btnBack').addEventListener('click',()=>go(idx-1));
+  $('btnNext').addEventListener('click',()=>go(idx+1));
+  $('btnReset').addEventListener('click',()=>{
+    t1=36; st=ROUNDS.map(()=>({ans:null,ok:false,book:false})); idx=0; render();
+  });
+  $('btnFull').addEventListener('click',async()=>{
+    try{
+      if(!document.fullscreenElement) await document.documentElement.requestFullscreen();
+      else await document.exitFullscreen();
+    }catch(e){}
+  });
+  document.addEventListener('fullscreenchange',()=>{
+    $('btnFull').textContent=document.fullscreenElement?'ออกจากเต็มจอ Exit':'เต็มจอ Full Screen';
+  });
+  document.addEventListener('keydown',e=>{
+    if(e.target.tagName==='INPUT') return;
+    if(e.key==='ArrowRight'||e.key==='PageDown') go(idx+1);
+    if(e.key==='ArrowLeft'||e.key==='PageUp') go(idx-1);
+  });
+
+  function fit(){
+    const s=Math.min(window.innerWidth/1280,window.innerHeight/720);
+    $('stage').style.transform='translate(-50%,-50%) scale('+s+')';
+  }
+  window.addEventListener('resize',fit);
+  fit();
+  render();
+})();
+</script>
+</body>
+</html>
